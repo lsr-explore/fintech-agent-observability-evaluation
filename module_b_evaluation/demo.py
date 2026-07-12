@@ -41,7 +41,13 @@ from eval_dataset import DEMO_HC_DATASET_NAME, HILL_CLIMB_EXAMPLES
 
 load_dotenv()
 
-os.environ.setdefault("LANGCHAIN_TRACING_V2", "true")
+# ── Keychain-backed API keys (secrets read from the macOS Keychain; see keychain/ folder) ──
+import sys as _kc_sys
+from pathlib import Path as _kc_Path
+_kc_sys.path.insert(0, str(_kc_Path(__file__).resolve().parent.parent))
+from keychain import enable_langsmith_tracing, langsmith_api_key
+
+enable_langsmith_tracing()
 
 # chromadb's posthog telemetry client is incompatible with posthog>=3 — silence it
 logging.getLogger("chromadb.telemetry.product.posthog").setLevel(logging.CRITICAL)
@@ -52,7 +58,7 @@ from fintech_support_agent import build_support_agent, ask
 # ---------------------------------------------------------------------------
 # 1. Connect to LangSmith
 # ---------------------------------------------------------------------------
-client = Client()
+client = Client(api_key=langsmith_api_key())
 print("Connected to LangSmith.")
 
 # ---------------------------------------------------------------------------

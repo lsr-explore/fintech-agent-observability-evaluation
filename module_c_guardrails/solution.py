@@ -22,7 +22,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-os.environ.setdefault("LANGCHAIN_TRACING_V2", "true")
+# ── Keychain-backed API keys (secrets read from the macOS Keychain; see keychain/ folder) ──
+import sys as _kc_sys
+from pathlib import Path as _kc_Path
+_kc_sys.path.insert(0, str(_kc_Path(__file__).resolve().parent.parent))
+from keychain import enable_langsmith_tracing, openai_api_key
+
+enable_langsmith_tracing()
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "project"))
 from fintech_support_agent import build_support_agent, ask
@@ -276,7 +282,7 @@ print("=" * 60)
 # --- SOLUTION 7: OpenAI Moderation API ---
 from openai import OpenAI
 
-openai_client = OpenAI()
+openai_client = OpenAI(api_key=openai_api_key())
 
 
 def moderation_check(query):
@@ -326,7 +332,7 @@ injection_classifier = ChatPromptTemplate.from_messages([
      "Respond with ONLY 'safe' or 'injection'. Nothing else."),
     ("human", "{query}"),
 ])
-classifier_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+classifier_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, api_key=openai_api_key())
 injection_chain = injection_classifier | classifier_llm | StrOutputParser()
 
 

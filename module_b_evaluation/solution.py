@@ -20,7 +20,13 @@ from eval_dataset import SOLUTION_HC_DATASET_NAME, ensure_solution_hc_dataset
 
 load_dotenv()
 
-os.environ.setdefault("LANGCHAIN_TRACING_V2", "true")
+# ── Keychain-backed API keys (secrets read from the macOS Keychain; see keychain/ folder) ──
+import sys as _kc_sys
+from pathlib import Path as _kc_Path
+_kc_sys.path.insert(0, str(_kc_Path(__file__).resolve().parent.parent))
+from keychain import enable_langsmith_tracing, openai_api_key, langsmith_api_key, openai_key_in_env
+
+enable_langsmith_tracing()
 os.environ.setdefault("DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE", "300")
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "project"))
@@ -31,7 +37,7 @@ print("Building FinTech support agent...")
 agent = build_support_agent(collection_name="eval_solution")
 app = agent["app"]
 retriever = agent["retriever"]
-judge_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+judge_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, api_key=openai_api_key())
 print("Pipeline ready.\n")
 
 # --- Ensure solution dataset exists (separate from demo dataset) ---
@@ -277,24 +283,27 @@ try:
             "response": result["response"],
         })
 
-    # Run metrics
+    # Run metrics. DeepEval's metrics call OpenAI internally and read the key
+    # only from OPENAI_API_KEY — so scope the key into the environment just for
+    # this block (see keychain.openai_key_in_env). It's removed again on exit.
     faithfulness = FaithfulnessMetric(threshold=0.7)
     relevancy = AnswerRelevancyMetric(threshold=0.7)
     hallucination = HallucinationMetric(threshold=0.7)
 
-    for i, item in enumerate(test_cases):
-        tc = item["tc"]
-        print(f"\n  Test case {i+1}: {tc.input}")
-        print(f"  Response: {item['response'][:150]}")
-        for metric in [faithfulness, relevancy, hallucination]:
-            try:
-                metric.measure(tc)
-                print(f"    {metric.__class__.__name__}: {metric.score:.2f} "
-                      f"({'PASS' if metric.is_successful() else 'FAIL'})")
-                if hasattr(metric, 'reason') and metric.reason:
-                    print(f"      Reason: {metric.reason[:120]}")
-            except Exception as e:
-                print(f"    {metric.__class__.__name__}: SKIPPED ({type(e).__name__}: {str(e)[:100]})")
+    with openai_key_in_env():
+        for i, item in enumerate(test_cases):
+            tc = item["tc"]
+            print(f"\n  Test case {i+1}: {tc.input}")
+            print(f"  Response: {item['response'][:150]}")
+            for metric in [faithfulness, relevancy, hallucination]:
+                try:
+                    metric.measure(tc)
+                    print(f"    {metric.__class__.__name__}: {metric.score:.2f} "
+                          f"({'PASS' if metric.is_successful() else 'FAIL'})")
+                    if hasattr(metric, 'reason') and metric.reason:
+                        print(f"      Reason: {metric.reason[:120]}")
+                except Exception as e:
+                    print(f"    {metric.__class__.__name__}: SKIPPED ({type(e).__name__}: {str(e)[:100]})")
 
 except ImportError:
     print("  DeepEval not installed. Run: pip install deepeval")
@@ -336,19 +345,22 @@ try:
         "What is the wire transfer fee?",
     ]
 
-    for query in escalation_queries:
-        result = ask(app, query)
-        tc = LLMTestCase(
-            input=query,
-            actual_output=result["response"],
-        )
-        empathy_metric.measure(tc)
-        print(f"\n  Query: {query}")
-        print(f"  Response: {result['response'][:150]}")
-        print(f"  Empathy Score: {empathy_metric.score:.2f} "
-              f"({'PASS' if empathy_metric.is_successful() else 'FAIL'})")
-        if hasattr(empathy_metric, 'reason') and empathy_metric.reason:
-            print(f"  Reason: {empathy_metric.reason[:100]}")
+    # GEval.measure calls OpenAI internally; scope the key into the environment
+    # for this block only (see keychain.openai_key_in_env).
+    with openai_key_in_env():
+        for query in escalation_queries:
+            result = ask(app, query)
+            tc = LLMTestCase(
+                input=query,
+                actual_output=result["response"],
+            )
+            empathy_metric.measure(tc)
+            print(f"\n  Query: {query}")
+            print(f"  Response: {result['response'][:150]}")
+            print(f"  Empathy Score: {empathy_metric.score:.2f} "
+                  f"({'PASS' if empathy_metric.is_successful() else 'FAIL'})")
+            if hasattr(empathy_metric, 'reason') and empathy_metric.reason:
+                print(f"  Reason: {empathy_metric.reason[:100]}")
 
 except ImportError:
     print("  DeepEval not installed. Run: pip install deepeval")
@@ -400,7 +412,7 @@ new_examples = [
     },
 ]
 
-client = Client()
+client = Client(api_key=langsmith_api_key())
 existing = list(client.list_datasets(dataset_name=SOLUTION_DATASET_NAME))
 if existing:
     client.create_examples(

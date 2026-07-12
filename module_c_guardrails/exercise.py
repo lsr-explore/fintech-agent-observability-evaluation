@@ -33,7 +33,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-os.environ.setdefault("LANGCHAIN_TRACING_V2", "true")
+# ── Keychain-backed API keys (secrets read from the macOS Keychain; see keychain/ folder) ──
+import sys as _kc_sys
+from pathlib import Path as _kc_Path
+_kc_sys.path.insert(0, str(_kc_Path(__file__).resolve().parent.parent))
+from keychain import enable_langsmith_tracing
+
+enable_langsmith_tracing()
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "project"))
 from fintech_support_agent import build_support_agent, ask
@@ -303,7 +309,8 @@ else:
 # Much smarter than regex — catches INTENT, not just keywords.
 #
 # from openai import OpenAI
-# client = OpenAI()
+# from keychain import openai_api_key   # reads the key from the macOS Keychain
+# client = OpenAI(api_key=openai_api_key())
 # response = client.moderations.create(input="your text here")
 # result = response.results[0]
 # result.flagged → True/False

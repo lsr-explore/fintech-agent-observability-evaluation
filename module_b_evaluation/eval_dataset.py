@@ -10,6 +10,12 @@ Each file gets its own LangSmith dataset so experiments never collide:
 
 from langsmith import Client
 
+# ── Keychain-backed API keys (see keychain/ folder) ──
+import sys as _kc_sys
+from pathlib import Path as _kc_Path
+_kc_sys.path.insert(0, str(_kc_Path(__file__).resolve().parent.parent))
+from keychain import langsmith_api_key
+
 # ---------------------------------------------------------------------------
 # Dataset names — each file has its own so experiments stay isolated
 # ---------------------------------------------------------------------------
@@ -142,7 +148,7 @@ EVAL_EXAMPLES = [
 def _ensure_dataset(dataset_name, examples, description, client=None):
     """Create a LangSmith dataset if it doesn't already exist."""
     if client is None:
-        client = Client()
+        client = Client(api_key=langsmith_api_key())
     existing = list(client.list_datasets(dataset_name=dataset_name))
     if existing:
         print(f"Dataset '{dataset_name}' already exists in LangSmith.")

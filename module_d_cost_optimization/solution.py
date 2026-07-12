@@ -16,7 +16,13 @@ from langchain_community.callbacks.manager import get_openai_callback
 
 load_dotenv()
 
-os.environ.setdefault("LANGCHAIN_TRACING_V2", "true")
+# ── Keychain-backed API keys (secrets read from the macOS Keychain; see keychain/ folder) ──
+import sys as _kc_sys
+from pathlib import Path as _kc_Path
+_kc_sys.path.insert(0, str(_kc_Path(__file__).resolve().parent.parent))
+from keychain import enable_langsmith_tracing
+
+enable_langsmith_tracing()
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "project"))
 from fintech_support_agent import build_support_agent, ask

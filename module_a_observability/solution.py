@@ -12,8 +12,14 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# ── Keychain-backed API keys (secrets read from the macOS Keychain; see keychain/ folder) ──
+import sys as _kc_sys
+from pathlib import Path as _kc_Path
+_kc_sys.path.insert(0, str(_kc_Path(__file__).resolve().parent.parent))
+from keychain import enable_langsmith_tracing
+
 # --- SOLUTION 1: Enable LangSmith tracing ---
-os.environ.setdefault("LANGCHAIN_TRACING_V2", "true")
+enable_langsmith_tracing()
 
 tracing_enabled = os.environ.get("LANGCHAIN_TRACING_V2", "false") == "true"
 print(f"LangSmith tracing enabled: {tracing_enabled}")

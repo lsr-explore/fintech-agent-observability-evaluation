@@ -15,18 +15,25 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# ── Keychain-backed API keys (see keychain/ folder) ──
+# .env holds only the Keychain lookup config (service + account names), never
+# the keys themselves. enable_langsmith_tracing() reads the LangSmith key from
+# the Keychain at runtime.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from keychain import enable_langsmith_tracing
+
 # ---------------------------------------------------------------------------
 # TODO 1: Enable LangSmith tracing
 #
-# Set these environment variables (or add them to your .env file):
-#   LANGCHAIN_TRACING_V2 = "true"
-#   LANGCHAIN_API_KEY    = "<your LangSmith API key>"
+# Call enable_langsmith_tracing() — it sets LANGCHAIN_TRACING_V2=true and pulls
+# the LangSmith key from the macOS Keychain into the process at runtime (the key
+# is never stored in .env or on disk).
 #
 # Verify tracing is enabled by checking the env var.
 # Free Developer plan: https://smith.langchain.com (1 seat, 5K traces/month)
 # ---------------------------------------------------------------------------
-# YOUR CODE HERE — set the env var
-# os.environ["LANGCHAIN_TRACING_V2"] = ...
+# YOUR CODE HERE — enable tracing
+# enable_langsmith_tracing()
 
 # Verify:
 tracing_enabled = os.environ.get("LANGCHAIN_TRACING_V2", "false") == "true"

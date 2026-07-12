@@ -15,8 +15,15 @@ Architecture:
 import os
 import re       # Used to extract account IDs (e.g. ACC-12345) from user queries
 import json     # Used to serialize mock account data into LLM-readable context
+import sys
 from pathlib import Path
 from typing import TypedDict, Literal
+
+# ── Keychain-backed API keys ──
+# Read the OpenAI key from the macOS Keychain at the point of use and hand it
+# straight to the client — it never touches os.environ. See the keychain/ folder.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from keychain import openai_api_key
 
 # ── LangChain / LangGraph imports ──
 # RecursiveCharacterTextSplitter: splits policy docs into overlapping chunks for embedding
@@ -195,7 +202,9 @@ def build_support_agent(
     # Uses OpenAI's text-embedding-3-small (1536-dim) for vectorization.
     # Chroma runs in-memory here — no persistence, rebuilt each time
     # build_support_agent() is called.
-    embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
+    embeddings = OpenAIEmbeddings(
+        model="text-embedding-3-small", api_key=openai_api_key()
+    )
     vectorstore = Chroma.from_documents(
         chunks, embeddings, collection_name=collection_name
     )
@@ -216,7 +225,7 @@ def build_support_agent(
 
     # temperature=0 for deterministic, reproducible answers — important for
     # evaluation (Module B) where we need consistent outputs to measure quality.
-    llm = ChatOpenAI(model=model, temperature=0)
+    llm = ChatOpenAI(model=model, temperature=0, api_key=openai_api_key())
 
     # ─── Step 4: Build the Policy Agent RAG chain ───
     # This standalone chain is also exposed in the returned dict so Module B can

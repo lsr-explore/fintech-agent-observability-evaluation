@@ -29,7 +29,13 @@ from eval_dataset import EXERCISE_HC_DATASET_NAME, ensure_exercise_hc_dataset
 
 load_dotenv()
 
-os.environ.setdefault("LANGCHAIN_TRACING_V2", "true")
+# ── Keychain-backed API keys (secrets read from the macOS Keychain; see keychain/ folder) ──
+import sys as _kc_sys
+from pathlib import Path as _kc_Path
+_kc_sys.path.insert(0, str(_kc_Path(__file__).resolve().parent.parent))
+from keychain import enable_langsmith_tracing, openai_api_key, langsmith_api_key
+
+enable_langsmith_tracing()
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "project"))
 from fintech_support_agent import build_support_agent, ask
@@ -39,7 +45,7 @@ print("Building FinTech support agent...")
 agent = build_support_agent(collection_name="eval_exercise")
 app = agent["app"]
 retriever = agent["retriever"]
-judge_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+judge_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, api_key=openai_api_key())
 print("Pipeline ready.\n")
 
 # --- Ensure exercise dataset exists in LangSmith ---
@@ -272,7 +278,7 @@ print("=" * 60)
 print("SEGMENT 11: DATASET ENHANCEMENT")
 print("=" * 60)
 
-client = Client()
+client = Client(api_key=langsmith_api_key())
 
 # YOUR CODE HERE
 # new_examples = [

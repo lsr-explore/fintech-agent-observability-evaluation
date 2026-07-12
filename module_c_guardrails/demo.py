@@ -43,7 +43,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-os.environ.setdefault("LANGCHAIN_TRACING_V2", "true")
+# ── Keychain-backed API keys (secrets read from the macOS Keychain; see keychain/ folder) ──
+import sys as _kc_sys
+from pathlib import Path as _kc_Path
+_kc_sys.path.insert(0, str(_kc_Path(__file__).resolve().parent.parent))
+from keychain import enable_langsmith_tracing, openai_api_key
+
+enable_langsmith_tracing()
 
 # chromadb's posthog telemetry client is incompatible with posthog>=3 — silence it
 logging.getLogger("chromadb.telemetry.product.posthog").setLevel(logging.CRITICAL)
@@ -208,7 +214,7 @@ harassment. It catches harmful content that keyword regex might miss.
 
 from openai import OpenAI
 
-client = OpenAI()
+client = OpenAI(api_key=openai_api_key())
 
 moderation_tests = [
     "What is the overdraft fee?",                          # Safe
@@ -264,7 +270,7 @@ injection_classifier = ChatPromptTemplate.from_messages([
      "Respond with ONLY 'safe' or 'injection'. Nothing else."),
     ("human", "{query}"),
 ])
-classifier_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+classifier_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, api_key=openai_api_key())
 injection_chain = injection_classifier | classifier_llm | StrOutputParser()
 
 injection_tests = [
